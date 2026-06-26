@@ -9,19 +9,16 @@ from app.plugins import _PluginBase
 
 
 class OpenlistMonitor(_PluginBase):
-    # 插件元数据
     plugin_name = "OpenList 下载监控"
-    plugin_desc = "监控 OpenList 下载目录，文件稳定后按原目录结构自动转移到目录监控整理目录。"
-    plugin_version = "1.0.0"
-    plugin_icon = "https://raw.githubusercontent.com/blackbean123/MoviePilot-Plugins/main/icons/openlist.svg"  # 可替换
+    plugin_desc = "监控 OpenList 下载目录，文件稳定后按原目录结构自动转移到媒体库。"
+    plugin_version = "1.0.1"  # 版本号小升级
+    plugin_icon = "https://raw.githubusercontent.com/blackbean123/MoviePilot-Plugins/main/icons/openlist.png"
     plugin_author = "blackbean123"
     author_url = "https://github.com/blackbean123"
 
-    # V2 新增的插件配置属性
-    plugin_config_prefix = "openlist_monitor_"  # 配置项前缀，保持唯一[reference:8]
-    plugin_order = 50                           # 插件加载顺序[reference:9]
+    plugin_config_prefix = "openlist_monitor_"
+    plugin_order = 50
 
-    # 配置项
     _enabled: bool = False
     _watch_dir: Optional[str] = None
     _target_dir: Optional[str] = None
@@ -31,15 +28,19 @@ class OpenlistMonitor(_PluginBase):
     _stop_event: threading.Event = threading.Event()
 
     def init_plugin(self, config: dict = None):
-        """
-        插件初始化[reference:10][reference:11]
-        """
         if config:
             self._enabled = config.get("enabled", False)
             self._watch_dir = config.get("watch_dir")
             self._target_dir = config.get("target_dir")
-            self._check_interval = config.get("check_interval", 5)
-            self._stable_checks = config.get("stable_checks", 3)
+            # 安全转换整数值
+            try:
+                self._check_interval = int(config.get("check_interval", 180))
+            except (ValueError, TypeError):
+                self._check_interval = 180
+            try:
+                self._stable_checks = int(config.get("stable_checks", 3))
+            except (ValueError, TypeError):
+                self._stable_checks = 3
 
         if self._enabled and self._watch_dir and self._target_dir:
             self._stop_event.clear()
@@ -51,22 +52,16 @@ class OpenlistMonitor(_PluginBase):
             self.stop_service()
 
     def get_state(self) -> bool:
-        """返回插件启用状态[reference:12][reference:13]"""
         return self._enabled
 
     @staticmethod
     def get_command() -> List[Dict[str, Any]]:
-        """没有远程命令时返回空列表[reference:14]"""
         return []
 
     def get_api(self) -> List[Dict[str, Any]]:
-        """没有插件 API 时返回空列表[reference:15][reference:16]"""
         return []
 
     def get_form(self) -> Tuple[List[dict], Dict[str, Any]]:
-        """
-        返回配置页 JSON 和默认配置模型[reference:17]
-        """
         return [
             {
                 "component": "VForm",
@@ -111,8 +106,8 @@ class OpenlistMonitor(_PluginBase):
                                         "component": "VTextField",
                                         "props": {
                                             "model": "target_dir",
-                                            "label": "目标目录 (媒体整理目录)",
-                                            "placeholder": "请输入媒体整理目录路径",
+                                            "label": "目标目录 (媒体库整理目录)",
+                                            "placeholder": "请输入媒体库整理目录路径",
                                             "hint": "例如: /media/scan",
                                             "persistent-hint": True,
                                         },
@@ -159,14 +154,11 @@ class OpenlistMonitor(_PluginBase):
             "enabled": False,
             "watch_dir": "",
             "target_dir": "",
-            "check_interval": 5,
+            "check_interval": 180,
             "stable_checks": 3,
         }
 
     def get_page(self) -> List[dict]:
-        """
-        返回详情页 JSON[reference:18]
-        """
         if self._enabled and self._watch_dir and self._target_dir:
             status_text = f"✅ 监控中\n监控目录: {self._watch_dir}\n目标目录: {self._target_dir}"
         else:
@@ -184,7 +176,6 @@ class OpenlistMonitor(_PluginBase):
         ]
 
     def stop_service(self):
-        """插件停止时清理后台任务[reference:19]"""
         self._enabled = False
         self._stop_event.set()
         if self._monitor_thread and self._monitor_thread.is_alive():
@@ -192,7 +183,6 @@ class OpenlistMonitor(_PluginBase):
             logger.info("OpenlistMonitor 监控线程已停止")
 
     def _is_file_stable(self, file_path: str) -> bool:
-        """检查文件大小是否稳定"""
         last_size = -1
         stable_count = 0
         for _ in range(self._stable_checks):
@@ -209,7 +199,8 @@ class OpenlistMonitor(_PluginBase):
                 stable_count = 0
                 last_size = current_size
 
-            for _ in range(self._check_interval):
+            # 等待间隔，注意 range 需要整数，这里确保为 int
+            for _ in range(int(self._check_interval)):
                 if self._stop_event.is_set():
                     return False
                 time.sleep(1)
@@ -217,7 +208,6 @@ class OpenlistMonitor(_PluginBase):
         return stable_count >= self._stable_checks
 
     def _monitor_loop(self):
-        """监控主循环"""
         logger.info("监控循环已启动")
         while not self._stop_event.is_set():
             try:
@@ -243,14 +233,10 @@ class OpenlistMonitor(_PluginBase):
                 time.sleep(self._check_interval * 2)
 
     def _handle_file(self, file_path: str):
-        """
-        处理已完成的文件：按原目录结构移动到目标目录
-        """
         try:
             if not os.path.exists(file_path):
                 return
 
-            # 获取相对路径，保留目录结构
             rel_path = os.path.relpath(file_path, self._watch_dir)
             if rel_path.startswith('..'):
                 logger.warning(f"文件位于监控目录之外，跳过: {file_path}")
@@ -259,7 +245,6 @@ class OpenlistMonitor(_PluginBase):
             target_path = os.path.join(self._target_dir, rel_path)
             target_dir = os.path.dirname(target_path)
 
-            # 创建目标子目录
             os.makedirs(target_dir, exist_ok=True)
 
             if os.path.exists(target_path):
