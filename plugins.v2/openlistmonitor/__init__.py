@@ -11,7 +11,7 @@ from app.plugins import _PluginBase
 class OpenlistMonitor(_PluginBase):
     plugin_name = "OpenList 下载监控"
     plugin_desc = "监控 OpenList 下载目录，文件稳定后按原目录结构自动转移到媒体库。"
-    plugin_version = "1.0.2"
+    plugin_version = "1.0.3"
     plugin_icon = "https://raw.githubusercontent.com/blackbean123/MoviePilot-Plugins/main/icons/openlist.png"
     plugin_author = "blackbean123"
     author_url = "https://github.com/blackbean123"
@@ -211,28 +211,25 @@ class OpenlistMonitor(_PluginBase):
                     time.sleep(self._check_interval)
                     continue
 
-                filenames = os.listdir(self._watch_dir)
-                logger.info(f"扫描监控目录: {self._watch_dir}，发现 {len(filenames)} 个条目")
-                for filename in filenames:
-                    logger.debug(f"  发现条目: {filename}")
+                all_files = []
+                for dirpath, _, filenames in os.walk(self._watch_dir):
+                    for fname in filenames:
+                        all_files.append(os.path.join(dirpath, fname))
 
-                for filename in filenames:
+                logger.info(f"扫描监控目录: {self._watch_dir}，发现 {len(all_files)} 个文件")
+                for fp in all_files:
+                    logger.debug(f"  发现文件: {os.path.relpath(fp, self._watch_dir)}")
+
+                for file_path in all_files:
                     if self._stop_event.is_set():
                         return
-                    file_path = os.path.join(self._watch_dir, filename)
-
-                    if os.path.isdir(file_path):
-                        continue
 
                     if self._check_file_stable(file_path):
-                        logger.info(f"文件已稳定，准备处理: {filename}")
+                        logger.info(f"文件已稳定，准备处理: {os.path.relpath(file_path, self._watch_dir)}")
                         self._handle_file(file_path)
                         self._file_sizes.pop(file_path, None)
 
-                existing_paths = set(
-                    os.path.join(self._watch_dir, f) for f in filenames
-                    if not os.path.isdir(os.path.join(self._watch_dir, f))
-                )
+                existing_paths = set(all_files)
                 stale = [p for p in self._file_sizes if p not in existing_paths]
                 for p in stale:
                     self._file_sizes.pop(p, None)
