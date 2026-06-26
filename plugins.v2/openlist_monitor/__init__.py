@@ -13,7 +13,7 @@ class OpenlistMonitor(_PluginBase):
     plugin_name = "OpenList 下载监控"
     plugin_desc = "监控 OpenList 下载目录，文件稳定后按原目录结构自动转移到目录监控整理目录。"
     plugin_version = "1.0.0"
-    plugin_icon = "https://raw.githubusercontent.com/blackbean123/MoviePilot-Plugins/icons/openlist.svg"  # 可替换
+    plugin_icon = "https://raw.githubusercontent.com/blackbean123/MoviePilot-Plugins/main/icons/openlist.svg"  # 可替换
     plugin_author = "blackbean123"
     author_url = "https://github.com/blackbean123"
 
