@@ -3,7 +3,7 @@
     "name": "OpenList 下载监控",
     "description": "监控 OpenList 下载目录，文件稳定后按原目录结构自动转移到媒体库。",
     "labels": "下载监控,文件整理,OpenList",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "icon": "https://raw.githubusercontent.com/blackbean123/MoviePilot-Plugins/main/icons/openlist.png",
     "author": "blackbean123",
     "system_version": ">=2.12.0",
